@@ -147,6 +147,45 @@ create table if not exists public.cleaning_photos (
 );
 
 -- ============================================================
+-- 6-1. 청소 배정 (우선순위 클리너에게 순차 요청)
+--      1순위가 거절하거나 제한 시간 내 무응답이면 다음 순위로 넘어가고,
+--      전원이 응답하지 않으면 미배정으로 남겨 사장님이 직접 배정한다.
+-- ============================================================
+alter table if exists public.profiles
+  add column if not exists cleaner_priority int;
+
+-- 응답 대기 시간(시간 단위). 사장님이 조정한다.
+alter table if exists public.properties
+  add column if not exists offer_timeout_hours int not null default 3;
+
+alter table if exists public.cleaning_tasks
+  add column if not exists assigned_to uuid references public.profiles(id);
+alter table if exists public.cleaning_tasks
+  add column if not exists assignment_state text not null default 'unassigned'
+    check (assignment_state in ('unassigned', 'offering', 'assigned'));
+
+create table if not exists public.cleaning_offers (
+  id uuid primary key default gen_random_uuid(),
+  task_id uuid not null references public.cleaning_tasks(id) on delete cascade,
+  cleaner_id uuid not null references public.profiles(id) on delete cascade,
+  priority int not null,
+  status text not null default 'pending'
+    check (status in ('pending', 'accepted', 'declined', 'expired')),
+  sent_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  responded_at timestamptz,
+  created_at timestamptz not null default now(),
+  -- 같은 태스크를 같은 사람에게 두 번 제안하지 않는다
+  unique (task_id, cleaner_id)
+);
+
+create index if not exists idx_cleaning_offers_task on public.cleaning_offers(task_id);
+create index if not exists idx_cleaning_offers_cleaner
+  on public.cleaning_offers(cleaner_id, status);
+create index if not exists idx_cleaning_offers_expiry
+  on public.cleaning_offers(status, expires_at);
+
+-- ============================================================
 -- 7. RLS (내부 소규모 팀용: 조회는 전원, 관리는 owner)
 -- ============================================================
 alter table public.profiles enable row level security;

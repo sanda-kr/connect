@@ -13,6 +13,7 @@ export interface Profile {
   email: string;
   name: string | null;
   role: Role;
+  cleaner_priority: number | null;
 }
 
 export interface Property {
@@ -20,6 +21,7 @@ export interface Property {
   name: string;
   address: string | null;
   memo: string | null;
+  offer_timeout_hours: number;
 }
 
 export interface IcalFeed {
@@ -41,6 +43,10 @@ export interface Reservation {
   checkout: string; // YYYY-MM-DD
 }
 
+export type AssignmentState = "unassigned" | "offering" | "assigned";
+
+export type OfferStatus = "pending" | "accepted" | "declined" | "expired";
+
 export interface CleaningTask {
   id: string;
   property_id: string;
@@ -50,6 +56,19 @@ export interface CleaningTask {
   note: string | null;
   completed_at: string | null;
   completed_by: string | null;
+  assigned_to: string | null;
+  assignment_state: AssignmentState;
+}
+
+export interface CleaningOffer {
+  id: string;
+  task_id: string;
+  cleaner_id: string;
+  priority: number;
+  status: OfferStatus;
+  sent_at: string;
+  expires_at: string;
+  responded_at: string | null;
 }
 
 export interface CleaningPhoto {
