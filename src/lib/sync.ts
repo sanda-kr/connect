@@ -122,12 +122,26 @@ async function syncFeed(
     for (const t of tasks ?? []) taskByRes.set(t.reservation_id, t);
   }
 
+  // 같은 예약이 여러 피드로 들어올 수 있다 (예: 에어비앤비 직접 피드 + Hostex 피드).
+  // 예약 행은 피드별로 남기되, 청소는 숙소·날짜당 한 건만 만든다.
+  const upcoming = (resRows ?? []).filter((r) => r.checkout >= today);
+  const takenDays = new Set<string>();
+  if (upcoming.length > 0) {
+    const { data: sameDay } = await supabase
+      .from("cleaning_tasks")
+      .select("due_date")
+      .eq("property_id", feed.property_id)
+      .in("due_date", [...new Set(upcoming.map((r) => r.checkout))]);
+    for (const t of sameDay ?? []) takenDays.add(t.due_date);
+  }
+
   const toInsert: { property_id: string; reservation_id: string; due_date: string }[] = [];
   for (const r of resRows ?? []) {
     const task = taskByRes.get(r.id);
     if (!task) {
       // 지난 체크아웃은 이미 청소했을 것이므로 오늘 이후 것만 새로 만든다
-      if (r.checkout >= today) {
+      if (r.checkout >= today && !takenDays.has(r.checkout)) {
+        takenDays.add(r.checkout);
         toInsert.push({
           property_id: r.property_id,
           reservation_id: r.id,

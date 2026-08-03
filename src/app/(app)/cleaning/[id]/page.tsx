@@ -10,6 +10,7 @@ import {
   type Platform,
 } from "@/lib/types";
 import ReportForm from "./report-form";
+import OfferButtons from "../offer-buttons";
 
 type TaskDetail = CleaningTask & {
   properties: { name: string; address: string | null } | null;
@@ -20,7 +21,14 @@ type TaskDetail = CleaningTask & {
   } | null;
   cleaning_photos: CleaningPhoto[];
   completed_profile: { name: string | null } | null;
+  assigned_profile: { name: string | null } | null;
 };
+
+const ASSIGNMENT_LABELS = {
+  unassigned: "미배정",
+  offering: "응답 대기 중",
+  assigned: "배정 완료",
+} as const;
 
 function formatKSTTime(ts: string): string {
   return new Intl.DateTimeFormat("ko-KR", {
@@ -40,15 +48,36 @@ export default async function CleaningDetailPage({
   const { id } = await params;
   const supabase = await createClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   const { data } = await supabase
     .from("cleaning_tasks")
     .select(
-      "*, properties(name, address), reservations(platform, checkin, checkout), cleaning_photos(*), completed_profile:profiles!cleaning_tasks_completed_by_fkey(name)"
+      "*, properties(name, address), reservations(platform, checkin, checkout), cleaning_photos(*), completed_profile:profiles!cleaning_tasks_completed_by_fkey(name), assigned_profile:profiles!cleaning_tasks_assigned_to_fkey(name)"
     )
     .eq("id", id)
     .single();
   if (!data) notFound();
   const task = data as unknown as TaskDetail;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user!.id)
+    .single();
+  const isOwner = profile?.role === "owner";
+
+  // 이 청소에 대해 내게 온 요청이 아직 살아 있으면 상세 화면에서도 바로 응답할 수 있게 한다
+  const { data: myOffer } = await supabase
+    .from("cleaning_offers")
+    .select("id, expires_at")
+    .eq("task_id", id)
+    .eq("cleaner_id", user!.id)
+    .eq("status", "pending")
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
 
   const photos = task.cleaning_photos ?? [];
   let signedUrls: string[] = [];
@@ -101,6 +130,16 @@ export default async function CleaningDetailPage({
               </dd>
             </div>
           )}
+          {task.status === "pending" && (
+            <div className="flex gap-2">
+              <dt className="w-16 shrink-0 text-gray-500">담당</dt>
+              <dd>
+                {task.assignment_state === "assigned"
+                  ? (task.assigned_profile?.name ?? "배정 완료")
+                  : ASSIGNMENT_LABELS[task.assignment_state]}
+              </dd>
+            </div>
+          )}
           {task.status === "done" && task.completed_at && (
             <div className="flex gap-2">
               <dt className="w-16 shrink-0 text-gray-500">완료</dt>
@@ -140,10 +179,25 @@ export default async function CleaningDetailPage({
         </div>
       )}
 
-      <ReportForm
-        taskId={task.id}
-        mode={task.status === "pending" ? "complete" : "add"}
-      />
+      {myOffer && (
+        <div className="flex flex-col gap-2 rounded-lg border border-gray-900 bg-white p-4 shadow-sm">
+          <p className="text-sm font-medium">이 청소를 맡으실 수 있나요?</p>
+          <OfferButtons offerId={myOffer.id} />
+        </div>
+      )}
+
+      {isOwner ? (
+        task.status === "pending" && (
+          <p className="rounded-lg bg-white px-3 py-4 text-center text-sm text-gray-400 shadow-sm">
+            청소 완료 보고는 담당 직원이 등록합니다.
+          </p>
+        )
+      ) : (
+        <ReportForm
+          taskId={task.id}
+          mode={task.status === "pending" ? "complete" : "add"}
+        />
+      )}
     </div>
   );
 }

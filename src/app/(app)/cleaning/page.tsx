@@ -15,6 +15,7 @@ type TaskRow = CleaningTask & {
   reservations: { platform: Platform; checkin: string; checkout: string } | null;
   cleaning_photos: { count: number }[];
   assigned: { name: string | null } | null;
+  completed_profile: { name: string | null } | null;
 };
 
 type OfferRow = {
@@ -51,7 +52,7 @@ export default async function CleaningPage({
   let query = supabase
     .from("cleaning_tasks")
     .select(
-      "*, properties(name), reservations(platform, checkin, checkout), cleaning_photos(count), assigned:profiles!cleaning_tasks_assigned_to_fkey(name)"
+      "*, properties(name), reservations(platform, checkin, checkout), cleaning_photos(count), assigned:profiles!cleaning_tasks_assigned_to_fkey(name), completed_profile:profiles!cleaning_tasks_completed_by_fkey(name)"
     )
     .eq("status", tab);
   query =
@@ -129,8 +130,11 @@ export default async function CleaningPage({
                 </p>
                 <p className="text-xs text-gray-500">
                   {formatKoreanDate(t.due_date)}
-                  {t.reservations &&
-                    ` · 투숙 ${shortDate(t.reservations.checkin)}~${shortDate(t.reservations.checkout)}`}
+                  {tab === "done" && t.completed_profile?.name
+                    ? ` · ${t.completed_profile.name} 보고`
+                    : t.reservations
+                      ? ` · 투숙 ${shortDate(t.reservations.checkin)}~${shortDate(t.reservations.checkout)}`
+                      : ""}
                 </p>
               </div>
               {tab === "pending" && (

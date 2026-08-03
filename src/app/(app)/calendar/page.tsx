@@ -56,7 +56,15 @@ export default async function CalendarPage({
       supabase.from("properties").select("id, name").order("name"),
     ]);
 
-  const reservations = (resData ?? []) as ResRow[];
+  // 같은 숙소를 여러 피드로 받으면(에어비앤비 직접 + Hostex 등) 같은 예약이 중복으로 온다.
+  // 같은 숙소에 체크인·체크아웃이 완전히 같은 예약은 물리적으로 하나뿐이므로 하나만 남긴다.
+  const seen = new Set<string>();
+  const reservations = ((resData ?? []) as ResRow[]).filter((r) => {
+    const key = `${r.property_id}|${r.checkin}|${r.checkout}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   const tasks = (taskData ?? []) as TaskCell[];
   const properties = propData ?? [];
   const multiProperty = !propertyId && properties.length > 1;
