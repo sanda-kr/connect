@@ -3,9 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { reservationId: string } }
+  { params }: { params: Promise<{ reservationId: string }> }
 ) {
   try {
+    const { reservationId } = await params;
     const accessToken = req.nextUrl.searchParams.get("token");
 
     if (!accessToken) {
@@ -21,7 +22,7 @@ export async function GET(
     const { data: reservation, error: fetchErr } = await supabase
       .from("reservations")
       .select("*")
-      .eq("id", params.reservationId)
+      .eq("id", reservationId)
       .eq("guest_access_token", accessToken)
       .single();
 
@@ -36,7 +37,7 @@ export async function GET(
     const { data: messages, error: messagesErr } = await supabase
       .from("messages")
       .select("*")
-      .eq("reservation_id", params.reservationId)
+      .eq("reservation_id", reservationId)
       .order("created_at", { ascending: true });
 
     if (messagesErr) {

@@ -17,7 +17,9 @@ export async function POST(req: NextRequest) {
     // 액세스 토큰 검증
     const { data: reservation, error: fetchErr } = await supabase
       .from("reservations")
-      .select("id, guest_access_token, property_id, guest_name, guest_email")
+      .select(
+        "id, guest_access_token, property_id, guest_name, guest_email, guest_accessed_at"
+      )
       .eq("id", reservationId)
       .single();
 

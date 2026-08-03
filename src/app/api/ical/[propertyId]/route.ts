@@ -48,16 +48,17 @@ function escapeICS(text: string): string {
 
 export async function GET(
   _req: NextRequest,
-  { params }: { params: { propertyId: string } }
+  { params }: { params: Promise<{ propertyId: string }> }
 ) {
   try {
+    const { propertyId } = await params;
     const supabase = await createClient();
 
     // 해당 숙소의 모든 예약 조회
     const { data: reservations, error } = await supabase
       .from("reservations")
       .select("id, summary, checkin, checkout")
-      .eq("property_id", params.propertyId)
+      .eq("property_id", propertyId)
       .order("checkin", { ascending: true });
 
     if (error) {
