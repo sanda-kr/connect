@@ -86,9 +86,14 @@ async function syncFeed(
   if (exErr) throw new Error(exErr.message);
 
   const currentUids = new Set(parsed.map((e) => e.uid));
-  const staleIds = (existing ?? [])
-    .filter((r) => !currentUids.has(r.uid) && r.checkin >= today)
-    .map((r) => r.id);
+  // 파싱 결과가 0건이면 플랫폼이 빈 캘린더를 준 장애 상황일 수 있으므로,
+  // 실제 취소와 구분되지 않는다. 이때는 삭제하지 않고 넘어간다.
+  const staleIds =
+    parsed.length === 0
+      ? []
+      : (existing ?? [])
+          .filter((r) => !currentUids.has(r.uid) && r.checkin >= today)
+          .map((r) => r.id);
 
   if (staleIds.length > 0) {
     // 아직 안 한 청소만 지운다. 완료된 청소 기록은 FK(set null)로 남는다.
