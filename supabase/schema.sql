@@ -171,6 +171,7 @@ alter table public.ical_feeds enable row level security;
 alter table public.reservations enable row level security;
 alter table public.cleaning_tasks enable row level security;
 alter table public.cleaning_photos enable row level security;
+alter table public.cleaning_offers enable row level security;
 
 -- profiles: 본인 것 조회, owner는 전체 조회
 drop policy if exists "profiles_select" on public.profiles;
@@ -211,6 +212,9 @@ create policy "cleaning_tasks_all" on public.cleaning_tasks
   for all to authenticated using (true) with check (true);
 drop policy if exists "cleaning_photos_all" on public.cleaning_photos;
 create policy "cleaning_photos_all" on public.cleaning_photos
+  for all to authenticated using (true) with check (true);
+drop policy if exists "cleaning_offers_all" on public.cleaning_offers;
+create policy "cleaning_offers_all" on public.cleaning_offers
   for all to authenticated using (true) with check (true);
 
 -- ============================================================
