@@ -104,8 +104,8 @@ export default async function CalendarPage({
           {["일", "월", "화", "수", "목", "금", "토"].map((w, i) => (
             <div
               key={w}
-              className={`bg-white py-1.5 text-center text-xs font-semibold ${
-                i === 0 ? "text-red-500" : "text-gray-600"
+              className={`bg-white py-2 text-center text-sm font-semibold ${
+                i === 0 ? "text-red-500" : i === 6 ? "text-blue-500" : "text-gray-600"
               }`}
             >
               {w}
@@ -113,7 +113,7 @@ export default async function CalendarPage({
           ))}
           {cells.map((date, i) =>
             date === null ? (
-              <div key={`empty-${i}`} className="min-h-16 bg-white" />
+              <div key={`empty-${i}`} className="min-h-24 bg-white" />
             ) : (
               <DayCell
                 key={date}
@@ -133,13 +133,14 @@ export default async function CalendarPage({
       </div>
 
       {usedPlatforms.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-600">
+        <div className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-gray-600">
           {usedPlatforms.map((p) => (
             <span key={p} className="flex items-center gap-1">
-              <span className={`h-2 w-2 rounded-full ${PLATFORM_COLORS[p as Platform]}`} />
+              <span className={`h-2.5 w-2.5 rounded-full ${PLATFORM_COLORS[p as Platform]}`} />
               {PLATFORM_LABELS[p as Platform]}
             </span>
           ))}
+          <span className="flex items-center gap-1">↓ 체크인 · ↑ 체크아웃 · ▬ 투숙</span>
           <span className="flex items-center gap-1">🧹 청소 예정 · ✔️ 청소 완료</span>
         </div>
       )}
@@ -210,14 +211,22 @@ function DayCell({
   multiProperty: boolean;
 }) {
   const day = Number(date.slice(8));
+  // 주말은 날짜 숫자에 색을 넣어 한눈에 구분되게 한다
+  const weekday = new Date(`${date}T00:00:00`).getDay();
+  const dayColor =
+    weekday === 0 ? "text-red-500" : weekday === 6 ? "text-blue-500" : "text-gray-700";
   const chipText = (r: ResRow, fallback: string) =>
-    multiProperty ? (r.properties?.name ?? "?").slice(0, 2) : fallback;
+    multiProperty ? (r.properties?.name ?? "?").slice(0, 3) : fallback;
 
   return (
-    <div className="flex min-h-16 flex-col gap-0.5 bg-white p-0.5">
+    <div
+      className={`flex min-h-24 flex-col gap-1 p-1.5 ${
+        isToday ? "bg-amber-50" : "bg-white"
+      }`}
+    >
       <span
-        className={`self-start rounded-full px-1 text-[11px] leading-4 ${
-          isToday ? "bg-gray-900 font-bold text-white" : "text-gray-600"
+        className={`self-start rounded-full px-1.5 text-sm font-semibold leading-5 ${
+          isToday ? "bg-gray-900 text-white" : dayColor
         }`}
       >
         {day}
@@ -225,7 +234,7 @@ function DayCell({
       {resOut.map((r) => (
         <span
           key={`out-${r.id}`}
-          className={`truncate rounded border px-0.5 text-[9px] leading-3.5 ${PLATFORM_BORDER_COLORS[r.platform]} bg-white text-gray-700`}
+          className={`truncate rounded border px-1 text-[11px] font-medium leading-4 ${PLATFORM_BORDER_COLORS[r.platform]} bg-white text-gray-700`}
         >
           ↑{chipText(r, "OUT")}
         </span>
@@ -233,23 +242,24 @@ function DayCell({
       {resIn.map((r) => (
         <span
           key={`in-${r.id}`}
-          className={`truncate rounded px-0.5 text-[9px] leading-3.5 text-white ${PLATFORM_COLORS[r.platform]}`}
+          className={`truncate rounded px-1 text-[11px] font-medium leading-4 text-white ${PLATFORM_COLORS[r.platform]}`}
         >
           ↓{chipText(r, "IN")}
         </span>
       ))}
       {resStay.length > 0 && (
-        <span className="flex flex-wrap gap-0.5 px-0.5">
+        // 점 대신 가로 막대로 채워 "이 날은 투숙 중"이 멀리서도 보이게 한다
+        <span className="flex gap-0.5">
           {resStay.map((r) => (
             <span
               key={`stay-${r.id}`}
-              className={`h-1.5 w-1.5 rounded-full ${PLATFORM_COLORS[r.platform]}`}
+              className={`h-2 flex-1 rounded-full ${PLATFORM_COLORS[r.platform]}`}
             />
           ))}
         </span>
       )}
       {tasks.length > 0 && (
-        <span className="text-[10px] leading-3.5">
+        <span className="text-sm leading-4">
           {tasks.some((t) => t.status === "pending") ? "🧹" : "✔️"}
         </span>
       )}
