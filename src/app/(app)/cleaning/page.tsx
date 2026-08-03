@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   formatKoreanDate,
   PLATFORM_COLORS,
@@ -9,6 +10,36 @@ import {
   type Platform,
 } from "@/lib/types";
 import OfferButtons from "./offer-buttons";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { expireOverdueOffers, startPendingAssignments } from "@/lib/assignment";
+
+// 크론에만 맡기면 배정이 시작되지 않아 청소가 계속 미배정으로 남는다.
+// 화면을 열 때도 만료 처리와 배정 시작을 돌려서, 대기중인 청소는 곧바로 요청이 나가게 한다.
+//
+// 다음 순위를 고르려면 profiles 전체를 읽어야 하는데 staff는 본인 것만 조회된다.
+// 그래서 admin 클라이언트를 우선 쓰고, service_role 키가 없으면 로그인 세션으로 대체한다
+// (사장님 계정은 is_owner()로 전체 조회가 되므로 이 경우에도 배정이 시작된다).
+async function ensureAssignments(fallback: SupabaseClient): Promise<number> {
+  let client = fallback;
+  try {
+    client = createAdminClient();
+  } catch {
+    // service_role 키 미설정 — 아래에서 로그인 세션 권한으로 시도한다
+  }
+
+  try {
+    await expireOverdueOffers(client);
+    await startPendingAssignments(client);
+    const { count } = await client
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .not("cleaner_priority", "is", null);
+    return count ?? 0;
+  } catch (err) {
+    console.warn("[배정] 자동 배정 건너뜀:", err instanceof Error ? err.message : err);
+    return 0;
+  }
+}
 
 type TaskRow = CleaningTask & {
   properties: { name: string } | null;
@@ -49,6 +80,8 @@ export default async function CleaningPage({
     data: { user },
   } = await supabase.auth.getUser();
 
+  const cleanerCount = await ensureAssignments(supabase);
+
   let query = supabase
     .from("cleaning_tasks")
     .select(
@@ -77,6 +110,13 @@ export default async function CleaningPage({
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-bold">청소</h1>
+
+      {cleanerCount === 0 && tab === "pending" && tasks.length > 0 && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-800">
+          청소 순위가 지정된 직원이 없어 요청이 나가지 않습니다. 직원 계정의
+          청소 순위를 1번부터 지정해 주세요.
+        </p>
+      )}
 
       {offers.length > 0 && (
         <div className="flex flex-col gap-1.5">
