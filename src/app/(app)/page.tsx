@@ -13,7 +13,6 @@ import SyncButton from "./sync-button";
 
 type ResRow = Reservation & {
   properties: { name: string } | null;
-  guest_access_token?: string | null;
 };
 type TaskRow = CleaningTask & { properties: { name: string } | null };
 
@@ -109,10 +108,6 @@ function Section({
 }
 
 function ReservationRow({ r }: { r: ResRow }) {
-  const guestLink = r.guest_access_token
-    ? `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/guest/${r.id}/${r.guest_access_token}`
-    : null;
-
   return (
     <div className="rounded-lg bg-white p-3 shadow-sm">
       <div className="flex items-center gap-2">
@@ -122,9 +117,6 @@ function ReservationRow({ r }: { r: ResRow }) {
           {PLATFORM_LABELS[r.platform]} · {shortDate(r.checkin)}~{shortDate(r.checkout)}
         </span>
       </div>
-      {guestLink ? (
-        <p className="mt-2 text-xs text-slate-500 break-all">게스트 링크: {guestLink}</p>
-      ) : null}
     </div>
   );
 }

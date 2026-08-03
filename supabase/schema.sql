@@ -88,35 +88,12 @@ create table if not exists public.reservations (
   checkout date not null,
   guest_name text,
   guest_email text,
-  guest_access_token text unique,
-  guest_accessed_at timestamptz,
   created_at timestamptz not null default now(),
   unique (feed_id, uid)
 );
 
 alter table if exists public.reservations add column if not exists guest_name text;
 alter table if exists public.reservations add column if not exists guest_email text;
-alter table if exists public.reservations add column if not exists guest_access_token text;
-alter table if exists public.reservations add column if not exists guest_accessed_at timestamptz;
-
-create or replace function public.ensure_reservation_guest_token()
-returns trigger
-language plpgsql
-as $$
-begin
-  if new.guest_access_token is null then
-    new.guest_access_token := substring(md5(random()::text || clock_timestamp()::text), 1, 32);
-  end if;
-  return new;
-end;
-$$;
-
-drop trigger if exists reservation_guest_token_trigger on public.reservations;
-create trigger reservation_guest_token_trigger
-  before insert on public.reservations
-  for each row execute function public.ensure_reservation_guest_token();
-
-create index if not exists idx_reservations_guest_token on public.reservations(guest_access_token);
 
 -- ============================================================
 -- 5. 청소 태스크 (체크아웃 날짜마다 자동 생성)
