@@ -9,7 +9,6 @@ export default function BottomNav({ isOwner }: { isOwner: boolean }) {
     { href: "/", label: "홈", icon: "🏠" },
     { href: "/calendar", label: "달력", icon: "📅" },
     { href: "/cleaning", label: "청소", icon: "🧹" },
-    ...(isOwner ? [{ href: "/messages", label: "메시지", icon: "💬" }] : []),
     ...(isOwner ? [{ href: "/properties", label: "숙소", icon: "⚙️" }] : []),
   ];
 
