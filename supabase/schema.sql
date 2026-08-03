@@ -156,6 +156,11 @@ create table if not exists public.cleaning_offers (
   unique (task_id, cleaner_id)
 );
 
+-- 같은 예약이 여러 피드로 들어와도(에어비앤비 직접 + Hostex 등) 청소는 하루 한 건만.
+-- 적용 전에 아래 정리 쿼리로 기존 중복을 먼저 제거해야 한다.
+create unique index if not exists uniq_cleaning_task_per_day
+  on public.cleaning_tasks (property_id, due_date);
+
 create index if not exists idx_cleaning_offers_task on public.cleaning_offers(task_id);
 create index if not exists idx_cleaning_offers_cleaner
   on public.cleaning_offers(cleaner_id, status);
