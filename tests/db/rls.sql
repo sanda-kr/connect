@@ -1,0 +1,84 @@
+\set ON_ERROR_STOP on
+begin;
+insert into auth.users(id,email,email_confirmed_at) values
+ ('11111111-1111-4111-8111-111111111111','owner-a@example.test',now()),
+ ('22222222-2222-4222-8222-222222222222','owner-b@example.test',now()),
+ ('33333333-3333-4333-8333-333333333333','cleaner@example.test',now()),
+ ('44444444-4444-4444-8444-444444444444','accountant@example.test',now()),
+ ('55555555-5555-4555-8555-555555555555','unconfirmed@example.test',null),
+ ('66666666-6666-4666-8666-666666666666','manager@example.test',now());
+create function pg_temp.assert_true(condition boolean, label text) returns void language plpgsql as $$begin if condition is distinct from true then raise exception 'assertion failed: %',label;end if;end$$;
+create function pg_temp.denied(query text) returns boolean language plpgsql as $$begin execute query;return false;exception when insufficient_privilege then return true;end$$;
+create function pg_temp.rejected(query text) returns boolean language plpgsql as $$begin execute query;return false;exception when others then return true;end$$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+select pg_temp.assert_true(pg_temp.denied($q$select public.pms_command('create_workspace','{"name":"forbidden"}')$q$),'unverified email');
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select set_config('test.wa',public.pms_command('create_workspace','{"name":"A","display_name":"Owner A"}')->>'workspace_id',true);
+select set_config('test.pa',public.pms_command('add_property',jsonb_build_object('workspace_id',current_setting('test.wa'),'name','A home'))->>'id',true);
+select set_config('test.ra',public.pms_command('save_reservation',jsonb_build_object('workspace_id',current_setting('test.wa'),'property_id',current_setting('test.pa'),'external_id','manual-a','checkin',current_date+2,'checkout',current_date+4))->>'id',true);
+select set_config('test.ta',(select id::text from public.pms_tasks where reservation_id=current_setting('test.ra')::uuid),true);
+select pg_temp.assert_true((select count(*)=1 from public.pms_tasks),'checkout task generated');
+select public.pms_command('save_reservation',jsonb_build_object('workspace_id',current_setting('test.wa'),'property_id',current_setting('test.pa'),'external_id','manual-a','checkin',current_date+2,'checkout',current_date+4));
+select pg_temp.assert_true((select count(*)=1 from public.pms_reservations),'idempotent reservation');
+select pg_temp.assert_true((select count(*)=1 from public.pms_tasks),'idempotent task');
+select pg_temp.assert_true(pg_temp.rejected(format('select public.pms_command(%L,%L::jsonb)','save_reservation',jsonb_build_object('workspace_id',current_setting('test.wa'),'property_id',current_setting('test.pa'),'external_id','duplicate','checkin',current_date+3,'checkout',current_date+5))),'overlap rejection');
+select set_config('test.invite',public.pms_command('invite',jsonb_build_object('workspace_id',current_setting('test.wa'),'name','Cleaner','email','cleaner@example.test','role','cleaner'))->>'token',true);
+select set_config('test.invite_accountant',public.pms_command('invite',jsonb_build_object('workspace_id',current_setting('test.wa'),'name','Accountant','email','accountant@example.test','role','accountant'))->>'token',true);
+select set_config('test.invite_manager',public.pms_command('invite',jsonb_build_object('workspace_id',current_setting('test.wa'),'name','Manager','email','manager@example.test','role','manager'))->>'token',true);
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+select set_config('test.wb',public.pms_command('create_workspace','{"name":"B"}')->>'workspace_id',true);
+select set_config('test.pb',public.pms_command('add_property',jsonb_build_object('workspace_id',current_setting('test.wb'),'name','B home'))->>'id',true);
+select pg_temp.assert_true((select count(*)=1 from public.pms_workspaces),'owner B workspace isolation');
+select pg_temp.assert_true((select count(*)=0 from public.pms_properties where id=current_setting('test.pa')::uuid),'owner B cannot see A property');
+select pg_temp.assert_true((select count(*)=0 from public.pms_reservations),'owner B cannot see A reservations');
+select pg_temp.assert_true((select count(*)=0 from public.pms_tasks),'owner B cannot see A tasks');
+select pg_temp.assert_true(pg_temp.denied(format('select public.pms_command(%L,%L::jsonb)','accept_invite',jsonb_build_object('token',current_setting('test.invite')))),'wrong-email invite denied');
+select pg_temp.assert_true(pg_temp.denied(format('select public.pms_command(%L,%L::jsonb)','add_property',jsonb_build_object('workspace_id',current_setting('test.wa'),'name','cross-tenant'))),'cross-tenant command denied');
+select pg_temp.assert_true(pg_temp.denied(format('select public.pms_command(%L,%L::jsonb)','save_reservation',jsonb_build_object('workspace_id',current_setting('test.wb'),'property_id',current_setting('test.pa'),'external_id','cross','checkin',current_date+5,'checkout',current_date+7))),'cross-tenant foreign reference denied');
+select pg_temp.assert_true(pg_temp.denied(format('update public.pms_memberships set role=%L','owner')),'direct writes denied');
+select pg_temp.assert_true(pg_temp.denied(format('delete from public.pms_properties where id=%L',current_setting('test.pb'))),'direct deletes denied');
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+select public.pms_command('accept_invite',jsonb_build_object('token',current_setting('test.invite')));
+select pg_temp.assert_true(pg_temp.denied(format('select public.pms_command(%L,%L::jsonb)','accept_invite',jsonb_build_object('token',current_setting('test.invite')))),'invite one-use');
+select pg_temp.assert_true((select count(*)=0 from public.pms_reservations),'cleaner cannot see reservations');
+select pg_temp.assert_true((select count(*)=0 from public.pms_properties),'unassigned cleaner cannot see properties');
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+select public.pms_command('accept_invite',jsonb_build_object('token',current_setting('test.invite_accountant')));
+select pg_temp.assert_true((select count(*)=1 from public.pms_reservations),'accountant reads own workspace');
+select pg_temp.assert_true(pg_temp.denied(format('select public.pms_command(%L,%L::jsonb)','add_property',jsonb_build_object('workspace_id',current_setting('test.wa'),'name','forbidden'))),'accountant cannot create property');
+select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
+select public.pms_command('accept_invite',jsonb_build_object('token',current_setting('test.invite_manager')));
+select pg_temp.assert_true(pg_temp.denied(format('select public.pms_command(%L,%L::jsonb)','invite',jsonb_build_object('workspace_id',current_setting('test.wa'),'name','N','role','manager','email','x@example.test'))),'manager cannot invite');
+select public.pms_command('assign',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta'),'cleaner_id','33333333-3333-4333-8333-333333333333'));
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+select pg_temp.assert_true((select count(*)=1 from public.pms_tasks),'assigned cleaner sees own task');
+select pg_temp.assert_true((select count(*)=1 from public.pms_properties),'assigned cleaner sees property');
+select public.pms_command('accept',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta')));
+select public.pms_command('start',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta')));
+select pg_temp.assert_true(pg_temp.rejected(format('select public.pms_command(%L,%L::jsonb)','submit',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta'),'checklist','{"bedding":true,"bathroom":true,"floor":true,"kitchen":true,"trash":true}'::jsonb))),'photo required');
+select set_config('test.photo',current_setting('test.wa')||'/'||current_setting('test.ta')||'/33333333-3333-4333-8333-333333333333/99999999-9999-4999-8999-999999999999.jpg',true);
+insert into storage.objects(bucket_id,name) values('pms-evidence',current_setting('test.photo'));
+select public.pms_command('attach_photo',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta'),'storage_path',current_setting('test.photo')));
+select public.pms_command('submit',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta'),'checklist','{"bedding":true,"bathroom":true,"floor":true,"kitchen":true,"trash":true}'::jsonb,'note','done'));
+select pg_temp.assert_true(pg_temp.denied(format('select public.pms_command(%L,%L::jsonb)','approve',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta')))),'cleaner cannot approve');
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+select pg_temp.assert_true((select count(*)=0 from storage.objects),'cross-tenant photo denied');
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+select pg_temp.assert_true((select count(*)=1 from storage.objects),'owner photo read');
+select public.pms_command('approve',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta')));
+select set_config('test.sa',public.pms_command('settlement',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta'),'cleaner_id','33333333-3333-4333-8333-333333333333','gross_krw',50000,'tax_mode','unclassified'))->>'id',true);
+select public.pms_command('record_external_payment',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta'),'settlement_id',current_setting('test.sa'),'paid_krw',50000,'reference','manual record','ack','external-record-only'));
+select pg_temp.assert_true((select status='external_payment_recorded' from public.pms_settlement_drafts where id=current_setting('test.sa')::uuid),'external paid record');
+select pg_temp.assert_true(pg_temp.rejected(format('select public.pms_command(%L,%L::jsonb)','record_external_payment',jsonb_build_object('workspace_id',current_setting('test.wa'),'task_id',current_setting('test.ta'),'settlement_id',current_setting('test.sa'),'paid_krw',50000,'reference','duplicate','ack','external-record-only'))),'duplicate payment record denied');
+select public.pms_command('revoke_member',jsonb_build_object('workspace_id',current_setting('test.wa'),'user_id','33333333-3333-4333-8333-333333333333'));
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+select pg_temp.assert_true((select count(*)=0 from public.pms_tasks),'revoked cleaner task access denied');
+select pg_temp.assert_true((select count(*)=0 from storage.objects),'revoked cleaner photo access denied');
+select pg_temp.assert_true((select count(*)=0 from public.pms_settlement_drafts),'revoked cleaner finance access denied');
+reset role;
+set local role anon;
+select pg_temp.assert_true(pg_temp.denied('select * from public.pms_workspaces'),'anonymous table read denied');
+select pg_temp.assert_true(pg_temp.denied($q$select public.pms_command('create_workspace','{"name":"anon"}')$q$),'anonymous command denied');
+reset role;
+rollback;
