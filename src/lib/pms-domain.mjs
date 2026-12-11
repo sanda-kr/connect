@@ -1,0 +1,5 @@
+export function monthDays(month){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new RangeError("invalid month");const [y,m]=month.split("-").map(Number);if(y<1900||y>2099)throw new RangeError("invalid year");return Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>month+"-"+String(i+1).padStart(2,"0"))}
+
+export function bookingBars(bookings,days){const ends=[];return bookings.map(b=>({...b,start:days.findIndex(d=>b.checkin<=d&&d<b.checkout),length:days.filter(d=>b.checkin<=d&&d<b.checkout).length})).filter(b=>b.start>=0&&b.length>0).sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id)).map(b=>{let lane=ends.findIndex(end=>end<=b.start);if(lane<0)lane=ends.length;ends[lane]=b.start+b.length;return {...b,lane}})}
+
+export function estimateWithholding(gross,mode){if(!Number.isSafeInteger(gross)||gross<0||gross>1000000000)throw new RangeError("invalid amount");if(!["business-example","no-withholding"].includes(mode))throw new RangeError("invalid mode");const incomeTax=mode==="business-example"?Math.floor(gross*30/1000):0,localTax=Math.floor(incomeTax/10);return {gross,incomeTax,localTax,totalTax:incomeTax+localTax,net:gross-incomeTax-localTax}}
