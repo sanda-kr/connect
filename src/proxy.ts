@@ -5,6 +5,8 @@ import { getSupabaseConfig, hasSupabaseConfig } from "@/lib/supabase/config";
 // Next 16: middleware.ts 대신 proxy.ts 사용.
 // 매 요청마다 Supabase 세션을 갱신하고, 미로그인 사용자는 /login 으로 보낸다.
 export async function proxy(request: NextRequest) {
+  // Only the synthetic, read-only preview bypasses legacy authentication.
+  if (request.nextUrl.pathname === "/preview") return NextResponse.next();
   let supabaseResponse = NextResponse.next({ request });
 
   if (!hasSupabaseConfig()) {
