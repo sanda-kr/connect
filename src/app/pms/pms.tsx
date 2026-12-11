@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/brand";
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import type {Session,SupabaseClient} from "@supabase/supabase-js";
 import {getPmsClient} from "@/lib/pms-client";
@@ -27,7 +28,7 @@ const secondary="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm f
 const won=(n:number)=>Number(n).toLocaleString("ko-KR")+"원";
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul"}).format(new Date());
 const errText=(e:unknown)=>e instanceof Error?e.message:typeof e==="object"&&e!==null&&"message" in e?String(e.message):"요청을 처리하지 못했습니다.";
-function message(e:unknown){const s=errText(e);if(/overlapping reservation/i.test(s))return "같은 숙소에 겹치는 예약이 있습니다. 원본 채널과 중복 여부를 확인해 주세요.";if(/not authorized|permission denied|owner required|cleaner required|42501/i.test(s))return "이 작업에 필요한 권한이 없습니다.";if(/invalid or expired invitation|invalid invitation/i.test(s))return "유효한 초대가 아닙니다. 이메일, 만료일, 토큰을 확인해 주세요.";if(/verified email required/i.test(s))return "이메일 인증을 먼저 완료해 주세요.";if(/could not find|does not exist|schema cache/i.test(s))return "Connect 전용 DB 설치가 아직 완료되지 않았습니다.";return "처리하지 못했습니다. 입력값과 현재 업무 상태를 확인한 뒤 다시 시도해 주세요."}
+function message(e:unknown){const s=errText(e);if(/overlapping reservation/i.test(s))return "같은 숙소에 겹치는 예약이 있습니다. 원본 채널과 중복 여부를 확인해 주세요.";if(/not authorized|permission denied|owner required|cleaner required|42501/i.test(s))return "이 작업에 필요한 권한이 없습니다.";if(/invalid or expired invitation|invalid invitation/i.test(s))return "유효한 초대가 아닙니다. 이메일, 만료일, 토큰을 확인해 주세요.";if(/verified email required/i.test(s))return "이메일 인증을 먼저 완료해 주세요.";if(/could not find|does not exist|schema cache/i.test(s))return BRAND.ko+" 전용 DB 설치가 아직 완료되지 않았습니다.";return "처리하지 못했습니다. 입력값과 현재 업무 상태를 확인한 뒤 다시 시도해 주세요."}
 function readForm(e:FormEvent<HTMLFormElement>){e.preventDefault();return new FormData(e.currentTarget)}
 function field(f:FormData,k:string){return String(f.get(k)??"").trim()}
 function Panel({title,children,sub}:{title:string;children:ReactNode;sub?:string}){return <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"><h2 className="font-semibold">{title}</h2>{sub&&<p className="mt-1 text-xs leading-relaxed text-slate-500">{sub}</p>}<div className="mt-4">{children}</div></section>}
@@ -35,12 +36,12 @@ function Field({label,children}:{label:string;children:ReactNode}){return <label
 function Select({options,name,required=true}:{options:Choice[];name:string;required?:boolean}){return <select className={inputClass} name={name} required={required}><option value="">선택</option>{options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>}
 function Empty({children}:{children:ReactNode}){return <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">{children}</p>}
 function State({status}:{status:string}){return <span className={"inline-flex rounded-md px-2 py-1 text-xs font-medium "+(status==="needs_review"||status==="review_required"?"bg-amber-100 text-amber-900":status==="approved"||status==="external_payment_recorded"?"bg-teal-50 text-teal-900":"bg-slate-100 text-slate-700")}>{statusLabels[status]??status}</span>}
-function Logo(){return <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-800 font-bold text-white">C</span><div><p className="text-xl font-semibold tracking-tight">Connect</p><p className="text-[10px] tracking-wider text-slate-500">HOST WORKSPACE</p></div></div>}
+function Logo(){return <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-800 font-bold text-white">{BRAND.mark}</span><div><p className="text-xl font-semibold tracking-tight">{BRAND.name}</p><p className="text-[10px] tracking-wider text-slate-500">HOST WORKSPACE</p></div></div>}
 export default function PMS(){
  const [client,setClient]=useState<SupabaseClient|null>(null),[ready,setReady]=useState(false),[session,setSession]=useState<Session|null>(null);
  useEffect(()=>{let alive=true;try{const c=getPmsClient();if(!c){setReady(true);return}setClient(c);const {data:{subscription}}=c.auth.onAuthStateChange((_event,s)=>{if(alive){setSession(s);setReady(true)}});return()=>{alive=false;subscription.unsubscribe()}}catch{setReady(true)}},[]);
  if(!ready)return <main className="grid min-h-dvh place-items-center text-sm text-slate-500">워크스페이스 확인 중…</main>;
- if(!client)return <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 p-6"><Logo/><h1 className="text-2xl font-semibold">Connect 전용 DB 연결 대기</h1><p className="text-sm text-slate-600">현재 실제 고객 데이터를 사용할 수 없습니다. 이전 내부용 서비스와 데이터는 분리되어 있으며, 운영 설정 전에는 샘플 화면만 사용할 수 있습니다.</p><a className={btn} href="/preview">가상 데이터 미리보기</a></main>;
+ if(!client)return <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-5 p-6"><Logo/><h1 className="text-2xl font-semibold">{BRAND.ko} 전용 DB 연결 대기</h1><p className="text-sm text-slate-600">현재 실제 고객 데이터를 사용할 수 없습니다. 이전 내부용 서비스와 데이터는 분리되어 있으며, 운영 설정 전에는 샘플 화면만 사용할 수 있습니다.</p><a className={btn} href="/preview">가상 데이터 미리보기</a></main>;
  if(!session)return <Auth client={client}/>;
  return <Account key={session.user.id} client={client} session={session}/>;
 }

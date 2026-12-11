@@ -116,7 +116,7 @@ begin
  end loop;
  -- Missing feed entries are a REVIEW signal, never automatic cancellations.
  if n>0 then
-  update public.pms_reservations r set sync_review_required=not exists(select 1 from jsonb_array_elements(events) e where e->>'uid'=r.external_id)
+  update public.pms_reservations r set sync_review_required=not exists(select 1 from jsonb_array_elements(events) as item(value) where item.value->>'uid'=r.external_id)
   where r.workspace_id=w and r.property_id=p and r.channel=c and r.status='confirmed' and r.checkout>=(now() at time zone 'Asia/Seoul')::date;
  end if;
  return n;

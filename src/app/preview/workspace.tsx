@@ -1,4 +1,5 @@
 "use client";
+import { BRAND } from "@/lib/brand";
 import {useState} from "react";
 import {bookingBars,monthDays,estimateWithholding,type TaxMode} from "@/lib/pms-domain.mjs";
 const properties=[{id:"a",name:"성수 스테이 A"},{id:"b",name:"연남 하우스"},{id:"c",name:"부산 오션룸"}];
@@ -17,7 +18,7 @@ export default function Workspace(){
  function shift(n:number){const [y,m]=month.split("-").map(Number),v=new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);if(v>="1900-01"&&v<="2099-12")setMonth(v)}
  return <div className="min-h-dvh bg-slate-50 text-slate-900 lg:flex">
  <aside className="border-b border-slate-200 bg-white p-4 lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0 lg:p-5">
- <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-800 font-bold text-white">C</span><div><div className="text-lg font-semibold tracking-tight">Connect</div><p className="text-[10px] tracking-wider text-slate-500">HOST WORKSPACE</p></div></div>
+ <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-800 font-bold text-white">{BRAND.mark}</span><div><div className="text-lg font-semibold tracking-tight">{BRAND.name}</div><p className="text-[10px] tracking-wider text-slate-500">HOST WORKSPACE</p></div></div>
  <div className="my-5 rounded-lg border border-slate-200 p-3 text-xs"><strong>데모 워크스페이스</strong><p className="mt-1 text-slate-500">가상 숙소 3개 · 호스트</p></div>
  <nav aria-label="주 메뉴" className="flex gap-1 overflow-x-auto lg:flex-col">{tabs.map((t,i)=><button key={t} aria-current={tab===t?"page":undefined} onClick={()=>setTab(t)} className={"flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm "+(tab===t?"bg-teal-50 font-semibold text-teal-900":"text-slate-500 hover:bg-slate-100")}><span aria-hidden className="w-5 text-lg">{["▦","▤","▧","✓","₩"][i]}</span>{t}</button>)}</nav>
  <p className="mt-6 hidden text-xs leading-relaxed text-slate-500 lg:block">실제 예약·고객 정보·송금과 연결되지 않는 UX 미리보기.</p></aside>
