@@ -70,3 +70,5 @@ jobs:
           psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1 -c "insert into roompio_private.pilot_owners(email) values ('owner-a@example.test'),('owner-b@example.test'),('auto-owner@example.test')"
           sed -e 's/connect_private/roompio_private/g' -e 's/pms-evidence/roompio-evidence/g' tests/db/rls.sql | psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1
           psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1 -f tests/db/shared-pilot.sql
+          psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1 -f supabase/shared/host-operations.sql
+          psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1 -f tests/db/host-operations.sql
