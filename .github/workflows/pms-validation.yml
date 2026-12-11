@@ -59,3 +59,14 @@ jobs:
           for f in tests/db/bootstrap.sql supabase/v2/tenant-schema.sql supabase/v2/operations.sql supabase/v2/storage.sql supabase/v2/automation.sql tests/db/rls.sql tests/db/automation.sql; do
             psql -h localhost -U postgres -d connect_test -v ON_ERROR_STOP=1 -f "$f"
           done
+
+      - name: Shared-project schema and isolation
+        env:
+          PGPASSWORD: local_test_only
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE roompio_shared_test'
+          sed '/^create role /d' tests/db/bootstrap.sql | psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1
+          psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1 -f supabase/shared/roompio.sql
+          psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1 -c "insert into roompio_private.pilot_owners(email) values ('owner-a@example.test'),('owner-b@example.test'),('auto-owner@example.test')"
+          sed -e 's/connect_private/roompio_private/g' -e 's/pms-evidence/roompio-evidence/g' tests/db/rls.sql | psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1
+          psql -h localhost -U postgres -d roompio_shared_test -v ON_ERROR_STOP=1 -f tests/db/shared-pilot.sql
