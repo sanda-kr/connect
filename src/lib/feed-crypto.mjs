@@ -1,0 +1,5 @@
+import {randomBytes,createCipheriv,createDecipheriv} from "node:crypto";
+function key(raw){if(typeof raw!=="string"||!raw)throw Error("feed encryption unavailable");const b=Buffer.from(raw,"base64");if(b.length!==32)throw Error("invalid feed key");return b}
+export function feedAAD(workspace,property,channel){return "connect-pms-v1:"+workspace+":"+property+":"+channel}
+export function encryptFeed(raw,secret,aad){const iv=randomBytes(12),c=createCipheriv("aes-256-gcm",key(secret),iv);c.setAAD(Buffer.from(aad));const body=Buffer.concat([c.update(raw,"utf8"),c.final()]);return [iv,c.getAuthTag(),body].map(b=>b.toString("base64url")).join(".")}
+export function decryptFeed(value,secret,aad){const parts=value.split(".");if(parts.length!==3||value.length>4096)throw Error("invalid ciphertext");const [iv,tag,body]=parts.map(p=>Buffer.from(p,"base64url"));if(iv.length!==12||tag.length!==16)throw Error("invalid ciphertext");const d=createDecipheriv("aes-256-gcm",key(secret),iv);d.setAAD(Buffer.from(aad));d.setAuthTag(tag);return Buffer.concat([d.update(body),d.final()]).toString("utf8")}
