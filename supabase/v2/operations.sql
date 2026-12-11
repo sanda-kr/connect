@@ -129,7 +129,7 @@ begin
   target:=connect_private.save_booking(w,(v->>'property_id')::uuid,'manual',v->>'external_id',(v->>'checkin')::date,(v->>'checkout')::date);
  elsif a='import_calendar' then
   if role_name not in ('owner','manager') then raise exception 'not authorized' using errcode='42501'; end if;
-  if jsonb_typeof(v->'events')<>'array' or jsonb_array_length(v->'events')>200 or (v->>'channel') not in ('airbnb','booking','trip','agoda','other') then raise exception 'invalid import'; end if;
+  if jsonb_typeof(v->'events') is distinct from 'array' or jsonb_array_length(v->'events')>200 or (v->>'channel') is null or (v->>'channel') not in ('airbnb','booking','trip','agoda','other') then raise exception 'invalid import'; end if;
   p:=(v->>'property_id')::uuid;
   for event in select value from jsonb_array_elements(v->'events') loop
    perform connect_private.save_booking(w,p,v->>'channel',event->>'uid',(event->>'checkin')::date,(event->>'checkout')::date);
@@ -169,7 +169,7 @@ begin
      if task_row.status<>'assigned' then raise exception 'task unavailable'; end if;
      update public.pms_tasks set status='in_progress' where id=t;
     else
-     if task_row.status<>'in_progress' or not coalesce((v->'checklist') @> '{"bedding":true,"bathroom":true,"floor":true,"kitchen":true,"trash":true}'::jsonb,false) or length(coalesce(v->>'note',''))>500 then raise exception 'complete all checklist items'; end if;
+     if task_row.status<>'in_progress' or not exists(select 1 from public.pms_task_evidence e where e.workspace_id=w and e.task_id=t and e.uploader_id=u) or not coalesce((v->'checklist') @> '{"bedding":true,"bathroom":true,"floor":true,"kitchen":true,"trash":true}'::jsonb,false) or length(coalesce(v->>'note',''))>500 then raise exception 'complete all checklist items'; end if;
      update public.pms_tasks set status='submitted',checklist='{"bedding":true,"bathroom":true,"floor":true,"kitchen":true,"trash":true}'::jsonb,report_note=coalesce(v->>'note','') where id=t;
     end if;
    end if;
