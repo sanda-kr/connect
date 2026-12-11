@@ -7,7 +7,32 @@ on:
 permissions:
   contents: read
 jobs:
-  validate:
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install and typecheck
+        run: |
+          node --version
+          npm ci
+          npx tsc --noEmit
+      - name: Domain and import tests
+        run: node --test tests/*.test.mjs
+      - name: Build
+        run: npm run build
+      - name: Verify safe app boundaries without database credentials
+        run: |
+          npm run start -- --port 3000 > /tmp/connect.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/pms > /tmp/pms.html && break; sleep 1; done
+          grep -q '워크스페이스 확인' /tmp/pms.html
+          curl -fsS http://localhost:3000/preview > /tmp/preview.html
+          grep -q '샘플 데이터' /tmp/preview.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/signup)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/cron/sync)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/pms/ical)" = 401
+  database:
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -27,13 +52,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Install and typecheck
-        run: |
-          node --version
-          npm ci
-          npx tsc --noEmit
-      - name: Domain and import tests
-        run: node --test tests/*.test.mjs
       - name: PostgreSQL isolation and end-to-end command tests
         env:
           PGPASSWORD: local_test_only
@@ -41,15 +59,3 @@ jobs:
           for f in tests/db/bootstrap.sql supabase/v2/tenant-schema.sql supabase/v2/operations.sql supabase/v2/storage.sql tests/db/rls.sql; do
             psql -h localhost -U postgres -d connect_test -v ON_ERROR_STOP=1 -f "$f"
           done
-      - name: Build
-        run: npm run build
-      - name: Verify safe app boundaries without database credentials
-        run: |
-          npm run start -- --port 3000 > /tmp/connect.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://localhost:3000/pms > /tmp/pms.html && break; sleep 1; done
-          grep -q '워크스페이스 확인' /tmp/pms.html
-          curl -fsS http://localhost:3000/preview > /tmp/preview.html
-          grep -q '샘플 데이터' /tmp/preview.html
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/signup)" = 404
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/cron/sync)" = 404
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:3000/api/pms/ical)" = 401
