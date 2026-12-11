@@ -2,6 +2,7 @@ import {createClient} from "@supabase/supabase-js";
 import ical from "node-ical";
 import {NextRequest,NextResponse} from "next/server";
 import {allowedCalendarUrl,readLimited,parseCalendar} from "@/lib/ical-import.mjs";
+import {encryptFeed,feedAAD} from "@/lib/feed-crypto.mjs";
 export const runtime="nodejs";
 export async function POST(req:NextRequest){
  const auth=req.headers.get("authorization"),url=process.env.NEXT_PUBLIC_PMS_SUPABASE_URL,key=process.env.NEXT_PUBLIC_PMS_SUPABASE_PUBLISHABLE_KEY;
@@ -20,6 +21,13 @@ export async function POST(req:NextRequest){
  if(feed){const target=allowedCalendarUrl(feed,channel);const response=await fetch(target,{redirect:"error",signal:AbortSignal.timeout(10000),cache:"no-store"});if(!response.ok)throw Error("feed failed");text=await readLimited(response.body,524288)}
  if(new TextEncoder().encode(text).length>524288)throw Error("file too large");
  const events=parseCalendar(text,ical.sync.parseICS);
+ if(body.remember===true){
+  if(!feed||!process.env.PMS_FEED_ENCRYPTION_KEY||!["airbnb","booking"].includes(channel))return NextResponse.json({error:"scheduled connection unavailable"},{status:503});
+  const ciphertext=encryptFeed(allowedCalendarUrl(feed,channel),process.env.PMS_FEED_ENCRYPTION_KEY,feedAAD(w,p,channel));
+  const saved=await supabase.rpc("pms_save_feed",{payload:{workspace_id:w,property_id:p,channel,ciphertext,events}});
+  if(saved.error)return NextResponse.json({error:saved.error.code==="23505"?"overlapping reservation":"invalid import"},{status:409});
+  return NextResponse.json({count:events.length,connectionSaved:true});
+ }
  if(!events.length)return NextResponse.json({count:0});
  const result=await supabase.rpc("pms_command",{action:"import_calendar",payload:{workspace_id:w,property_id:p,channel,events}});
  if(result.error)return NextResponse.json({error:result.error.code==="23505"?"overlapping reservation":"invalid import"},{status:409});

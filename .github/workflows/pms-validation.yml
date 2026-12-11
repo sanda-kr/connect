@@ -56,6 +56,6 @@ jobs:
         env:
           PGPASSWORD: local_test_only
         run: |
-          for f in tests/db/bootstrap.sql supabase/v2/tenant-schema.sql supabase/v2/operations.sql supabase/v2/storage.sql tests/db/rls.sql; do
+          for f in tests/db/bootstrap.sql supabase/v2/tenant-schema.sql supabase/v2/operations.sql supabase/v2/storage.sql supabase/v2/automation.sql tests/db/rls.sql tests/db/automation.sql; do
             psql -h localhost -U postgres -d connect_test -v ON_ERROR_STOP=1 -f "$f"
           done
